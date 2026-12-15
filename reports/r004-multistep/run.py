@@ -36,7 +36,10 @@ CONFIG = dict(version=1, seeds=list(SEEDS), cases=list(CASES), steps=STEPS,
 
 
 def provenance():
-    return dict(config=CONFIG, sources={s: sha256((ROOT/s).read_bytes()).hexdigest()
+    # Universal newline decoding makes fingerprints portable across Git
+    # checkouts with LF and CRLF, without ignoring any code differences.
+    return dict(config=CONFIG, source_format='utf8-lf',
+                sources={s: sha256((ROOT/s).read_text(encoding='utf-8').encode('utf-8')).hexdigest()
                                        for s in SOURCES},
                 python=platform.python_version(), numpy=np.__version__,
                 threads={key: os.environ[key] for key in
@@ -171,20 +174,25 @@ def verify():
         raise AssertionError('round 004 verification failed')
 
 
+def check_archive(path):
+    data = json.loads(path.read_text(encoding='utf-8'))
+    if data['provenance'] != provenance():
+        raise ValueError('archived provenance differs from current code/environment')
+    np.testing.assert_equal(summarize(data['runs']), data['summary'])
+    return data
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument('--save', action='store_true', help='train missing cases and archive')
+    mode.add_argument('--save', action='store_true', help='train missing cases; verify existing archive')
     mode.add_argument('--check', action='store_true', help='recompute summary only; no training')
     mode.add_argument('--check-only', action='store_true', help='verify changed code; no training')
     parser.add_argument('--partial', type=Path, default=PARTIAL)
     parser.add_argument('--archive', type=Path, default=ARCHIVE)
     args = parser.parse_args()
-    if args.check:
-        data = json.loads(args.archive.read_text(encoding='utf-8'))
-        if data['provenance'] != provenance():
-            raise ValueError('archived provenance differs from current code/environment')
-        np.testing.assert_equal(summarize(data['runs']), data['summary'])
+    if args.check or (args.save and args.archive.exists()):
+        data = check_archive(args.archive)
         print('Archived summary reproduced without training.')
         print(json.dumps(data['summary'], indent=2))
         return

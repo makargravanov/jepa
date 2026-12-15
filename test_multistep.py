@@ -135,6 +135,20 @@ class MultistepTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'incomplete'):
             experiment.validate_runs(rows[:-1], complete=True)
 
+    def test_existing_archive_never_starts_training(self):
+        # A clean clone has the committed archive but no local partial file.
+        with TemporaryDirectory() as directory:
+            path = Path(directory)/'scores.json'
+            path.write_text('{}', encoding='utf-8')
+            args = ['run.py', '--save', '--archive', str(path),
+                    '--partial', str(Path(directory)/'absent.json')]
+            data = dict(summary={'verified': True})
+            with patch('sys.argv', args), patch.object(experiment, 'run',
+                    side_effect=AssertionError('retrained')), patch.object(experiment,
+                    'check_archive', return_value=data) as check, patch('builtins.print'):
+                experiment.main()
+            check.assert_called_once_with(path)
+
 
 if __name__ == '__main__':
     unittest.main()
