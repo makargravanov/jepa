@@ -422,6 +422,13 @@ theorem factor_universal {X A Y Z : Type} {step : X → A → X} {label : X → 
   intro x
   exact ⟨⟨code x, ⟨x, rfl⟩⟩, π_code x⟩
 
+theorem quotient_universal {X A Y Z : Type} {step : X → A → X} {label : X → Y}
+    {code : X → Z} (hs : Sound step label code) :
+    ∃ π : CodeImage code → TraceQuot step label,
+      (∀ x : X, π ⟨code x, ⟨x, rfl⟩⟩ = factorCode step label x) ∧
+      Function.Surjective π :=
+  factor_universal hs
+
 theorem factor_trace_invariant_iso {X A Y Z : Type} {step : X → A → X}
     {label : X → Y} {code : X → Z}
     (h : ∀ x y : X, code x = code y ↔ TraceEq step label x y) :
@@ -448,6 +455,15 @@ theorem factor_trace_invariant_iso {X A Y Z : Type} {step : X → A → X}
   · intro z hz
     obtain ⟨x, rfl⟩ := hz
     exact ⟨factorCode step label x, he x⟩
+
+theorem quotient_trace_invariant_iso {X A Y Z : Type} {step : X → A → X}
+    {label : X → Y} {code : X → Z}
+    (h : ∀ x y : X, code x = code y ↔ TraceEq step label x y) :
+    ∃ e : TraceQuot step label → Z,
+      Function.Injective e ∧
+      (∀ x : X, e (factorCode step label x) = code x) ∧
+      (∀ z : Z, (∃ x : X, code x = z) → ∃ q : TraceQuot step label, e q = z) :=
+  factor_trace_invariant_iso h
 
 theorem factorCode_const_label_collapse {X A Y : Type} (step : X → A → X)
     (y : Y) (x z : X) :
@@ -566,7 +582,9 @@ end InsufficientCoverage
 #print axioms factor_sound
 #print axioms factor_separates
 #print axioms factor_universal
+#print axioms quotient_universal
 #print axioms factor_trace_invariant_iso
+#print axioms quotient_trace_invariant_iso
 #print axioms factorCode_const_label_collapse
 #print axioms traceEq_id_iff
 #print axioms factorCode_id_injective
